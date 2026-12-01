@@ -31,14 +31,14 @@ function explain(status, detail) {
   if (status === 400 && /api key/i.test(detail)) return 'Ключ Gemini не принят. Проверь его в «Настройках».';
   if (status === 401 || status === 403) return `Ключ Gemini не принят или не имеет доступа. Проверь его в «Настройках». (${detail})`;
   if (status === 404) return `Модель недоступна. Выбери «Авто» в «Настройках». (${detail})`;
-  if (status === 429) return 'Закончился лимит запросов Gemini. Подожди минуту и попробуй снова.';
-  if (status >= 500) return 'Сервер Gemini перегружен. Попробуй ещё раз чуть позже.';
+  if (status === 429) return `Закончился лимит запросов Gemini (429). Подожди минуту и попробуй снова. ${detail}`.slice(0, 300);
+  if (status >= 500) return `Сервер Gemini перегружен (${status}). Попробуй ещё раз чуть позже.`;
   return detail;
 }
 
 export async function callGemini({
   apiKey, model = 'auto', system, prompt, images = [], json = true,
-  fetchFn = (...a) => fetch(...a), timeoutMs = 150_000,
+  fetchFn = (...a) => fetch(...a), timeoutMs = 60_000,
 }) {
   if (!apiKey) throw new Error('Не указан ключ Gemini API. Открой «Настройки» и вставь свой ключ.');
 
@@ -49,6 +49,7 @@ export async function callGemini({
 
   const models = model === 'auto' ? AUTO_MODELS : [model];
   let failure;
+  let timeouts = 0;
   for (const name of models) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -63,7 +64,12 @@ export async function callGemini({
       });
       data = await res.json().catch(() => null);
     } catch (e) {
-      throw new Error(e.name === 'AbortError' ? 'Gemini слишком долго не отвечает. Попробуй ещё раз.' : 'Нет связи с Gemini. Проверь интернет.');
+      const timedOut = e.name === 'AbortError';
+      failure = new Error(timedOut ? 'Gemini слишком долго не отвечает. Попробуй ещё раз.' : 'Нет связи с Gemini. Проверь интернет.');
+      if (timedOut) timeouts += 1;
+      // Зависшая модель заменяется следующей, но не дольше двух ожиданий подряд.
+      if (name !== models[models.length - 1] && timeouts < 2) continue;
+      throw failure;
     } finally {
       clearTimeout(timer);
     }

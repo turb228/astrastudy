@@ -1,5 +1,5 @@
 // Переиспользуемые элементы интерфейса.
-import { html, useEffect, useRef } from '../lib.js';
+import { html, useEffect, useRef, useState } from '../lib.js';
 import { store, runtime, refresh, toast, openModal, closeModal, useDraft, isBusy } from '../app.js';
 import { askTutor } from '../services.js';
 import { findTopic } from '../core/path.js';
@@ -62,8 +62,17 @@ export function AskSheet({ topicId, task }) {
     </div>`;
 }
 
-export const Busy = ({ text }) => html`
-  <div class="busy" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>${text}</span></div>`;
+// Показывает, что запрос идёт: при долгом ожидании добавляются секунды.
+export function Busy({ text }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return html`
+    <div class="busy" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>${text}${seconds >= 8 ? ` · ${seconds} с (обычно до 30 с)` : ''}</span></div>`;
+}
 
 export const Empty = ({ icon, title, children }) => html`
   <div class="card empty"><div class="empty-icon">${icon}</div><strong>${title}</strong><div class="muted">${children}</div></div>`;

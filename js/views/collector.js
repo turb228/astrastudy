@@ -1,6 +1,6 @@
 // Раздел «Накопитель и архив».
 import { html, useState } from '../lib.js';
-import { store, useDraft, toast, isBusy, busyText, confirmDialog, openModal, closeModal } from '../app.js';
+import { store, runtime, useDraft, toast, isBusy, busyText, confirmDialog, openModal, closeModal } from '../app.js';
 import { saveNote, startTopic } from '../services.js';
 import { visibleSubjects, subjectById, removeById, examLangFor } from '../core/model.js';
 import { activeNotes, archiveNotes, notesAsMaterial } from '../core/actions.js';
@@ -109,6 +109,7 @@ export function CollectorView() {
         <${PhotoDrop} photos=${photos} setPhotos=${setPhotos} label="Фото тетради или доски" hint="Можно несколько" />
         <textarea class="input" rows="2" value=${text} placeholder="Или напиши текстом…" aria-label="Текст конспекта" onInput=${(e) => setText(e.target.value)}></textarea>
         ${busy ? html`<${Busy} text=${busyText('note')} />` : html`<button class="btn primary" onClick=${save}>Распознать и сохранить</button>`}
+        ${!busy && runtime.errors.get('note') && html`<div class="error-text small">${runtime.errors.get('note')}</div>`}
       </div>
 
       <div class="row wrap between">

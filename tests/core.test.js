@@ -100,6 +100,18 @@ test('Gemini: пустой ответ и сетевая ошибка', async () 
   await assert.rejects(callGemini({ apiKey: 'k', prompt: 'p', fetchFn: async () => { throw new TypeError('fetch failed'); } }), /интернет/);
 });
 
+test('Gemini: зависшая модель заменяется следующей, но не бесконечно', async () => {
+  const hang = () => { const e = new Error('aborted'); e.name = 'AbortError'; throw e; };
+  const tried = [];
+  const out = await callGemini({ apiKey: 'k', prompt: 'p', json: false, fetchFn: async (url) => { tried.push(url); if (tried.length === 1) hang(); return reply(200, okBody('ок')); } });
+  assert.equal(out, 'ок');
+  assert.equal(tried.length, 2);
+
+  let calls = 0;
+  await assert.rejects(callGemini({ apiKey: 'k', prompt: 'p', fetchFn: async () => { calls += 1; hang(); } }), /слишком долго/);
+  assert.equal(calls, 2, 'после двух зависаний подряд сдаёмся');
+});
+
 test('большая пачка фото делится на части по размеру', () => {
   const img = (n) => ({ base64: 'x'.repeat(n) });
   const batches = splitBySize([img(6), img(6), img(6), img(2)], 14);

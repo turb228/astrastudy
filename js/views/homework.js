@@ -1,6 +1,6 @@
 // Раздел «Домашка»: вести по шагам, решение с объяснением, проверка тетради.
 import { html, useEffect, useRef } from '../lib.js';
-import { store, useDraft, toast, isBusy, busyText, confirmDialog } from '../app.js';
+import { store, runtime, useDraft, toast, isBusy, busyText, confirmDialog } from '../app.js';
 import { askHomework, replyHomework, checkHomework } from '../services.js';
 import { removeById, subjectById } from '../core/model.js';
 import { Md, Tex, Busy, Empty, Thumbs, PhotoDrop, SubjectSelect, validSubject, Segmented, Dock, NeedSubject } from '../ui/common.js';
@@ -46,7 +46,7 @@ function Chat({ subjectId, mode }) {
           : html`<div class="card tutor" key=${m.id}><${Md} text=${m.text} /></div>`))}
         ${busy && html`<${Busy} text=${busyText(key)} />`}
         ${!busy && last?.role === 'user' && html`
-          <div class="card retry"><span>Ответ не получен.</span><button class="btn primary" onClick=${() => replyHomework(subjectId, mode)}>Повторить запрос</button></div>`}
+          <div class="card retry"><span class="grow">Ответ не получен.${runtime.errors.get(key) && html`<br /><span class="error-text small">${runtime.errors.get(key)}</span>`}</span><button class="btn primary" onClick=${() => replyHomework(subjectId, mode)}>Повторить запрос</button></div>`}
         ${messages.length > 0 && html`<button class="link" onClick=${clear}>Очистить чат</button>`}
       </div></div>
       <${Dock} text=${text} setText=${setText} photos=${photos} setPhotos=${setPhotos} disabled=${busy} chips=${MODES[mode].chips}
@@ -95,6 +95,7 @@ function Check({ subjectId }) {
         <${PhotoDrop} photos=${photos} setPhotos=${setPhotos} label="Фото выполненной работы" hint="Можно несколько страниц" />
         <input class="input" value=${comment} placeholder="Комментарий: например, только упражнения 3 и 4" aria-label="Комментарий" onInput=${(e) => setComment(e.target.value)} />
         ${busy ? html`<${Busy} text=${busyText('check')} />` : html`<button class="btn primary big" onClick=${check}>Проверить мою тетрадь</button>`}
+        ${!busy && runtime.errors.get('check') && html`<div class="error-text small">${runtime.errors.get('check')}</div>`}
       </div>
       ${latest && html`<div class="card"><${CheckResult} check=${latest} /></div>`}
       ${older.length > 0 && html`<h2>Прошлые проверки</h2>
