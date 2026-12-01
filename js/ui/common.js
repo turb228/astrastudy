@@ -8,6 +8,7 @@ import { preparePhoto } from '../core/images.js';
 import { safeImage, visibleSubjects, LANGS, uid } from '../core/model.js';
 
 const ICONS = {
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   home: 'M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10',
   chat: 'M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-8l-5 4v-4H5a1 1 0 01-1-1V6a1 1 0 011-1z',
   learn: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',

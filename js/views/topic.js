@@ -1,5 +1,5 @@
 // Экран темы: путь из шагов и процент освоения.
-import { html } from '../lib.js';
+import { html, useState } from '../lib.js';
 import { store, runtime, useDraft, toast, go, openModal, closeModal, confirmDialog, isBusy, busyText } from '../app.js';
 import { showCheatSheet, addMaterial, topicKey } from '../services.js';
 import { subjectById, removeById } from '../core/model.js';
@@ -33,7 +33,29 @@ function MaterialForm({ topicId }) {
     <button class="btn primary" onClick=${add}>Добавить в путь</button>`;
 }
 
-const NODE_ICON = { done: '✓', current: '▶', locked: '🔒' };
+// Материал — то, что репетитор прочитал на ваших фото. Ошибки можно исправить: следующие порции пойдут по исправленному.
+function MaterialForm2({ topicId }) {
+  const topic = findTopic(store.data, topicId);
+  const [text, setText] = useState(topic?.material || '');
+  if (!topic) return null;
+  const save = (e) => {
+    e.preventDefault();
+    store.update((d) => {
+      const t = findTopic(d, topicId);
+      if (t) Object.assign(t, { material: text.trim(), updatedAt: Date.now() });
+    });
+    closeModal();
+    toast('Материал сохранён', 'success');
+  };
+  return html`
+    <form class="stack" onSubmit=${save}>
+      <div class="muted small">Так репетитор прочитал твои фото. Исправь ошибки: уже готовые порции не изменятся, а следующие, повтор и экзамен пойдут по исправленному тексту.</div>
+      <textarea class="input" rows="14" value=${text} aria-label="Материал темы" onInput=${(e) => setText(e.target.value)}></textarea>
+      <button class="btn primary">Сохранить</button>
+    </form>`;
+}
+
+const NODE_ICON ={ done: '✓', current: '▶', locked: '🔒' };
 
 function Node({ state, title, note, onClick }) {
   return html`
@@ -101,6 +123,7 @@ export function TopicView() {
         <button class="btn" onClick=${() => openModal('Спросить репетитора', () => html`<${AskSheet} topicId=${topic.id} />`)}>💬 Спросить репетитора</button>
         <button class="btn" onClick=${() => showCheatSheet(topic.id)}>⚡ Шпаргалка за 5 минут</button>
         ${steps.length > 0 && html`<button class="btn" disabled=${busy} onClick=${() => openModal('Добавить материал', () => html`<${MaterialForm} topicId=${topic.id} />`)}>📎 Добавить материал</button>`}
+        ${topic.material && html`<button class="btn" onClick=${() => openModal('Материал темы: проверь и исправь', () => html`<${MaterialForm2} topicId=${topic.id} />`)}>✏️ Проверить текст материала</button>`}
         <button class="btn bad" onClick=${remove}>Удалить тему</button>
       </div>
       <${Thumbs} photos=${topic.photos} />

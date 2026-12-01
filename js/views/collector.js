@@ -1,6 +1,6 @@
 // Раздел «Накопитель и архив».
-import { html } from '../lib.js';
-import { store, useDraft, toast, isBusy, busyText, confirmDialog } from '../app.js';
+import { html, useState } from '../lib.js';
+import { store, useDraft, toast, isBusy, busyText, confirmDialog, openModal, closeModal } from '../app.js';
 import { saveNote, startTopic } from '../services.js';
 import { visibleSubjects, subjectById, removeById, examLangFor } from '../core/model.js';
 import { activeNotes, archiveNotes, notesAsMaterial } from '../core/actions.js';
@@ -9,6 +9,33 @@ import { Icon, Md, Busy, Empty, Thumbs, PhotoDrop, validSubject, Segmented, Need
 const date = (t) => new Date(t).toLocaleDateString('ru-RU');
 
 const NoteBody = ({ note }) => html`<div class="stack-s"><${Md} text=${note.summary} /><${Thumbs} photos=${note.photos} /></div>`;
+
+// ИИ мог неточно прочитать почерк — текст конспекта можно исправить вручную.
+function EditNote({ id }) {
+  const note = store.data.notes.find((n) => n.id === id);
+  const [title, setTitle] = useState(note?.title || '');
+  const [summary, setSummary] = useState(note?.summary || '');
+  if (!note) return null;
+  const save = (e) => {
+    e.preventDefault();
+    if (!summary.trim()) return toast('Текст не может быть пустым', 'warn');
+    store.update((d) => {
+      const n = d.notes.find((x) => x.id === id);
+      if (n) Object.assign(n, { title: title.trim() || n.title, summary: summary.trim(), updatedAt: Date.now() });
+    });
+    closeModal();
+    return toast('Конспект сохранён', 'success');
+  };
+  return html`
+    <form class="stack" onSubmit=${save}>
+      <input class="input" value=${title} aria-label="Заголовок" onInput=${(e) => setTitle(e.target.value)} />
+      <textarea class="input" rows="14" value=${summary} aria-label="Текст конспекта" onInput=${(e) => setSummary(e.target.value)}></textarea>
+      <div class="muted small">Исправь то, что ИИ прочитал неверно. Формулы пиши между $ и $.</div>
+      <button class="btn primary">Сохранить</button>
+    </form>`;
+}
+
+const editNote = (note) => openModal('Исправить конспект', () => html`<${EditNote} id=${note.id} />`);
 
 async function removeNote(note) {
   if (await confirmDialog({ title: 'Удалить конспект?', text: `«${note.title}» будет удалён на всех устройствах.`, yes: 'Удалить', danger: true })) {
@@ -98,7 +125,10 @@ export function CollectorView() {
         <article class="card stack-s" key=${n.id}>
           <div class="row between">
             <div><strong>${n.title}</strong><div class="muted small">${date(n.createdAt)}</div></div>
-            <button class="icon-btn" aria-label="Удалить конспект" onClick=${() => removeNote(n)}><${Icon} name="trash" size=${16} /></button>
+            <div class="row">
+              <button class="btn compact" onClick=${() => editNote(n)}><${Icon} name="edit" size=${14} /> Исправить</button>
+              <button class="icon-btn" aria-label="Удалить конспект" onClick=${() => removeNote(n)}><${Icon} name="trash" size=${16} /></button>
+            </div>
           </div>
           <${NoteBody} note=${n} />
         </article>`) : html`<${Empty} icon="🗂️" title="Пока пусто">Загрузи фото после урока.<//>`)}
@@ -111,7 +141,8 @@ export function CollectorView() {
             <div class="stack">${notes.map((n) => html`
               <div class="sub-card stack-s" key=${n.id}>
                 <div class="row between"><strong>${n.title}</strong>
-                  <button class="icon-btn tiny" aria-label="Удалить конспект" onClick=${() => removeNote(n)}><${Icon} name="trash" size=${14} /></button></div>
+                  <div class="row"><button class="icon-btn tiny" aria-label="Исправить конспект" onClick=${() => editNote(n)}><${Icon} name="edit" size=${14} /></button>
+                    <button class="icon-btn tiny" aria-label="Удалить конспект" onClick=${() => removeNote(n)}><${Icon} name="trash" size=${14} /></button></div></div>
                 <${NoteBody} note=${n} />
               </div>`)}</div>
           </details>`) : html`<${Empty} icon="📦" title=${q ? 'Ничего не нашлось' : 'Архив пуст'}>Сданные темы появятся здесь.<//>`}`}
