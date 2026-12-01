@@ -11,6 +11,7 @@ import { CollectorView } from './views/collector.js';
 import { HomeworkView } from './views/homework.js';
 import { ToolsView } from './views/tools.js';
 import { SettingsView } from './views/settings.js';
+import { HelpView } from './views/help.js';
 import { cloudLabel } from './views/cloud.js';
 
 // Пункты меню; остальные экраны (новая тема, тема, урок) открываются из них.
@@ -23,7 +24,7 @@ const MENU = [
 ];
 const VIEWS = {
   home: HomeView, new: NewTopicView, topic: TopicView, lesson: LessonView,
-  homework: HomeworkView, tools: ToolsView, collector: CollectorView, settings: SettingsView,
+  homework: HomeworkView, tools: ToolsView, collector: CollectorView, settings: SettingsView, help: HelpView,
 };
 const PARENT = { new: 'home', topic: 'home', lesson: 'home' };
 
@@ -64,6 +65,7 @@ function App() {
         <button class="grade-pill" onClick=${() => go('settings')}>🇪🇸 ${data.settings.grade}</button>
         <${CloudButton} />
         <nav><${Nav} current=${current} /></nav>
+        <button class=${`nav-item ${sectionId === 'help' ? 'on' : ''}`} onClick=${() => go('help')}><span class="help-mark">?</span><span>Как пользоваться</span></button>
         <div class="recent">
           <div class="row between"><span class="section-title">Мои темы</span><button class="link" onClick=${() => go('new')}>+ Новая</button></div>
           ${data.sessions.slice(0, 8).map((s) => html`
@@ -77,6 +79,7 @@ function App() {
           <span class="logo">✦</span><strong>AstraStudy</strong>
           <button class="grade-pill" onClick=${() => go('settings')}>🇪🇸 ${data.settings.grade}</button>
           <span class="grow"></span>
+          <button class="icon-btn help-btn" aria-label="Как пользоваться" onClick=${() => go('help')}>?</button>
           <${CloudButton} />
         </header>
         <main><${View} key=${sectionId} /></main>

@@ -37,7 +37,7 @@ export function HomeView() {
 
   return html`
     <div class="page"><div class="column stack">
-      <h1>Привет! Что делаем? 👋</h1>
+      <div class="row between"><h1>Привет! Что делаем? 👋</h1><button class="link" onClick=${() => go('help')}>Как пользоваться?</button></div>
       ${!local.apiKey && html`<button class="notice" onClick=${() => go('settings')}>🔑 Чтобы репетитор заработал, добавь ключ Gemini API в настройках →</button>`}
       <div class="grid two">
         <button class="big-action green" onClick=${() => go('new')}>

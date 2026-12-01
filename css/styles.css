@@ -175,6 +175,16 @@ textarea.input { resize: vertical; }
 .topic-icon { font-size: 30px; }
 .ask-bar { display: flex; gap: 8px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 8px 0 2px; }
 
+/* ---------- помощь ---------- */
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.step-box { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; background: var(--blue-bg); border: 2px solid #84d2f6; border-radius: 16px; box-shadow: 0 3px 0 #84d2f6; }
+.step-num { position: absolute; top: 8px; right: 10px; font-weight: 800; color: var(--blue); }
+.legend { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: center; font-size: 14px; }
+.legend > :first-child { justify-self: start; }
+.legend-icon { border: 2px solid var(--line); min-width: 44px; font-size: 18px; }
+.help-mark { display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 800; }
+.help-btn { border: 2px solid var(--line); font-weight: 800; font-size: 16px; min-width: 34px; min-height: 34px; }
+
 /* ---------- путь темы ---------- */
 .path { list-style: none; display: flex; flex-direction: column; gap: 0; }
 .path li { position: relative; padding-bottom: 10px; }
@@ -314,6 +324,8 @@ textarea.input { resize: vertical; }
   .bottom-nav { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 2px solid var(--line); background: #fff; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   .bottom-nav .nav-item { flex-direction: column; gap: 2px; padding: 6px 0; font-size: 11px; justify-content: center; min-width: 0; align-items: center; }
   .page { padding: 16px 14px; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .legend { grid-template-columns: 1fr; gap: 4px; }
   .exam-head { top: -16px; }
   .feed { padding: 14px; }
   .grid.two:not(.keep) { grid-template-columns: minmax(0, 1fr); }
