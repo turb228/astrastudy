@@ -1,0 +1,9 @@
+{
+  "name": "astrastudy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "test": "node --test"
+  }
+}
