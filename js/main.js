@@ -1,6 +1,7 @@
 // Запуск приложения и общий каркас: боковая панель на ПК, нижнее меню на телефоне.
 import { html, render, useState, useEffect } from './lib.js';
-import { store, sync, runtime, go, refresh } from './app.js';
+import { store, sync, runtime, go, refresh, toast, confirmDialog } from './app.js';
+import { SETUP_PREFIX, readSetupHash } from './core/setup-link.js';
 import { subjectById } from './core/model.js';
 import { Icon, Overlays } from './ui/common.js';
 import { HomeView, NewTopicView } from './views/home.js';
@@ -85,11 +86,30 @@ function App() {
     <${Overlays} />`;
 }
 
+// Открыли ссылку «настроить телефон»: спрашиваем разрешение, ничего не меняем молча.
+async function applySetupLink() {
+  if (!location.hash.startsWith(SETUP_PREFIX)) return;
+  const setup = readSetupHash(location.hash);
+  // Ссылку убираем из адреса сразу: в ней ключи.
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!setup) {
+    toast('Ссылка настройки повреждена или неполная', 'error');
+    return;
+  }
+  const parts = [setup.cloud && `облако (код «${setup.cloud.syncId}»)`, setup.apiKey && 'ключ Gemini'].filter(Boolean);
+  const ok = await confirmDialog({ title: 'Настроить это устройство?', text: `По ссылке будут подключены: ${parts.join(' и ')}. Прежние настройки заменятся.`, yes: 'Подключить' });
+  if (!ok) return;
+  if (setup.apiKey) store.setLocal({ apiKey: setup.apiKey, model: setup.model });
+  if (setup.cloud) store.setCloud(setup.cloud);
+  toast('Готово: устройство настроено', 'success');
+}
+
 async function boot() {
   await store.init();
   const root = document.getElementById('app');
   root.textContent = '';
   render(html`<${App} />`, root);
+  await applySetupLink();
 
   sync.run('merge');
   // Вернулся во вкладку или появился интернет — подтягиваем изменения с другого устройства.

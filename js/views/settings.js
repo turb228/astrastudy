@@ -1,11 +1,12 @@
 // Раздел «Настройки и профиль».
 import { html } from '../lib.js';
-import { store, runtime, sync, useDraft, toast, confirmDialog } from '../app.js';
+import { store, runtime, sync, useDraft, toast, confirmDialog, openModal } from '../app.js';
 import { GRADES, allSubjects, normalizeData, isLegacy, removeById, uid, DATA_VERSION } from '../core/model.js';
 import { addMemory } from '../core/actions.js';
 import { mergeData } from '../core/merge.js';
 import { MODEL_OPTIONS, callGemini } from '../core/gemini.js';
 import { isConfigured, normalizeCloudConfig } from '../core/sync.js';
+import { buildSetupLink } from '../core/setup-link.js';
 import { SubjectSelect, validSubject, Busy } from '../ui/common.js';
 import { MemoryEditor } from './memory.js';
 import { cloudLabel } from './cloud.js';
@@ -82,6 +83,32 @@ function Gemini() {
         </select></label>
       ${status?.busy ? html`<${Busy} text="Проверяю ключ…" />` : html`<button class="btn" onClick=${test}>Проверить ключ</button>`}
       ${status?.text && html`<div class=${status.ok ? 'ok-text' : 'error-text'}>${status.text}</div>`}
+    </section>`;
+}
+
+async function copyPhoneLink() {
+  const link = buildSetupLink(`${location.origin}${location.pathname}`, { apiKey: store.local.apiKey, model: store.local.model, cloud: store.cloud });
+  if (!link) {
+    toast('Сначала вставь ключ Gemini или подключи облако', 'warn');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    toast('Ссылка скопирована. Отправь её себе и открой на телефоне. Никому её не показывай.', 'success');
+  } catch {
+    // Буфер обмена недоступен — показываем ссылку, чтобы её можно было выделить вручную.
+    openModal('Ссылка для телефона', () => html`
+      <p class="muted small">Скопируй ссылку целиком, отправь себе и открой на телефоне. Никому её не показывай: в ней твои ключи.</p>
+      <textarea class="input" rows="6" readonly onFocus=${(e) => e.target.select()}>${link}</textarea>`);
+  }
+}
+
+function PhoneLink() {
+  return html`
+    <section class="card stack">
+      <h2>📱 Настроить телефон одной ссылкой</h2>
+      <p class="muted small">Ссылка передаст на телефон ключ Gemini и данные облака. Ничего вводить руками не придётся. Она содержит твои ключи, поэтому никому её не показывай.</p>
+      <button class="btn primary" onClick=${copyPhoneLink}>Скопировать ссылку для телефона</button>
     </section>`;
 }
 
@@ -221,6 +248,7 @@ export function SettingsView() {
       </section>
       <${Gemini} />
       <${Cloud} />
+      <${PhoneLink} />
       <section class="card stack">
         <h2>Резервная копия</h2>
         <div class="row wrap">
