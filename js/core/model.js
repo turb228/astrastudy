@@ -3,23 +3,25 @@ export const DATA_VERSION = 4;
 
 export const GRADES = ['1º ESO', '2º ESO', '3º ESO', '4º ESO', '1º Bachillerato', '2º Bachillerato'];
 
-export const DEFAULT_SUBJECTS = [
+// Готовых предметов в приложении нет: ученик добавляет свои. Этот список нужен только
+// для названий предметов в данных старой версии (см. ensureUsedSubjects).
+export const LEGACY_SUBJECTS = [
   { id: 'mat', name: 'Matemáticas', icon: '📐' },
   { id: 'fyq', name: 'Física y Química', icon: '⚗️' },
   { id: 'bio', name: 'Biología y Geología', icon: '🧬' },
   { id: 'geo', name: 'Geografía e Historia', icon: '🌍' },
   { id: 'len', name: 'Lengua Castellana', icon: '📖' },
   { id: 'val', name: 'Valenciano / Catalán', icon: '🏛️' },
-  { id: 'ing', name: 'Inglés', icon: '🇬🇧' },
+  { id: 'ing', name: 'Inglés', icon: '🔤' },
   { id: 'lat', name: 'Latín', icon: '🏺' },
   { id: 'tec', name: 'Tecnología', icon: '⚙️' },
   { id: 'eco', name: 'Economía / Filosofía', icon: '💡' },
 ];
 
 export const LANGS = {
-  RU: { flag: '🇷🇺', label: 'Русский', ai: 'русский' },
-  ES: { flag: '🇪🇸', label: 'Español', ai: 'испанский (Español)' },
-  EN: { flag: '🇬🇧', label: 'English', ai: 'английский (English)' },
+  RU: { label: 'Русский', ai: 'русский' },
+  ES: { label: 'Español', ai: 'испанский (Español)' },
+  EN: { label: 'English', ai: 'английский (English)' },
 };
 
 // Плоские коллекции: у каждой записи есть id и updatedAt, поэтому их можно объединять между устройствами.
@@ -49,18 +51,30 @@ export function emptyData() {
   return data;
 }
 
-export function allSubjects(data) {
-  return [...DEFAULT_SUBJECTS, ...data.subjects];
-}
-
-export function visibleSubjects(data) {
-  const hidden = new Set(data.settings.hiddenSubjects);
-  const list = allSubjects(data).filter((s) => !hidden.has(s.id));
-  return list.length ? list : [DEFAULT_SUBJECTS[0]];
-}
+export const visibleSubjects = (data) => data.subjects;
 
 export function subjectById(data, id) {
-  return allSubjects(data).find((s) => s.id === id) || { id, name: 'Предмет', icon: '📚' };
+  return data.subjects.find((s) => s.id === id) || LEGACY_SUBJECTS.find((s) => s.id === id) || { id, name: 'Предмет', icon: '📚' };
+}
+
+// Контрольная всегда на испанском, кроме английского языка: там она на английском.
+export function examLangFor(subjectName) {
+  return /ingl[eé]s|english|англ/i.test(String(subjectName)) ? 'EN' : 'ES';
+}
+
+// Предметы старых данных (готовые id вроде «mat») становятся обычными предметами ученика,
+// чтобы темы, конспекты и карточки по ним не пропали из списков.
+export function ensureUsedSubjects(data, now = 1) {
+  const known = new Set(data.subjects.map((s) => s.id));
+  const used = new Set();
+  for (const name of ['sessions', 'notes', 'archives', 'cards', 'hwMessages', 'hwChecks', 'exams', 'memory']) {
+    for (const item of data[name]) if (item.subjectId) used.add(item.subjectId);
+  }
+  for (const preset of LEGACY_SUBJECTS) {
+    if (used.has(preset.id) && !known.has(preset.id) && !(preset.id in data.deleted)) {
+      data.subjects.push({ ...preset, createdAt: now, updatedAt: now });
+    }
+  }
 }
 
 // Тумстоун (data.deleted) нужен, чтобы удалённое не «воскресало» после синхронизации.
@@ -118,6 +132,7 @@ function normalizeCurrent(raw) {
     photos: Array.isArray(topic.photos) ? topic.photos.filter(safeImage) : [],
     feed: list(topic.feed).filter((e) => typeof e.id === 'string' && typeof e.kind === 'string'),
   }));
+  ensureUsedSubjects(data);
   return data;
 }
 
@@ -210,5 +225,6 @@ export function migrateLegacy(raw) {
       score: null, verdict: oldCheck, items: [], photos: [], createdAt: stamp, updatedAt: stamp,
     });
   }
+  ensureUsedSubjects(data);
   return data;
 }

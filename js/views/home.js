@@ -2,9 +2,9 @@
 import { html } from '../lib.js';
 import { store, useDraft, toast, go } from '../app.js';
 import { startTopic, askHomework } from '../services.js';
-import { subjectById } from '../core/model.js';
+import { subjectById, examLangFor, LANGS } from '../core/model.js';
 import { mastery } from '../core/path.js';
-import { Icon, Progress, PhotoDrop, SubjectSelect, validSubject, LangPicker } from '../ui/common.js';
+import { Icon, Progress, PhotoDrop, SubjectSelect, validSubject, LangPicker, NeedSubject } from '../ui/common.js';
 
 export const openTopic = (id) => go('topic', { activeTopicId: id });
 
@@ -30,6 +30,11 @@ export function HomeView() {
     const text = question.trim();
     if (!text) return;
     const subjectId = validSubject(data, local.homeworkSubject);
+    if (!subjectId) {
+      toast('Сначала добавь предмет', 'warn');
+      go('homework');
+      return;
+    }
     go('homework', { homeworkMode: 'solve', homeworkSubject: subjectId });
     askHomework(subjectId, 'solve', text);
     setQuestion('');
@@ -65,13 +70,16 @@ export function NewTopicView() {
   const [text, setText] = useDraft('newTopicText', '');
   const [photos, setPhotos] = useDraft('newTopicPhotos', []);
   const change = (patch) => store.setLocal({ setup: { ...setup, ...patch } });
+  if (!data.subjects.length) return html`<${NeedSubject} />`;
+  // Язык контрольной не выбирается: английский предмет — на английском, остальные — на испанском.
+  const examLang = examLangFor(subjectById(data, setup.subjectId).name);
 
   const start = () => {
     if (!photos.length && !text.trim()) {
       toast('Добавь хотя бы одно фото или напиши тему', 'warn');
       return;
     }
-    startTopic({ ...setup, text: text.trim(), photos });
+    startTopic({ subjectId: setup.subjectId, explainLang: setup.explainLang, examLang, text: text.trim(), photos });
     setText('');
     setPhotos([]);
   };
@@ -81,18 +89,14 @@ export function NewTopicView() {
       <div class="row"><button class="icon-btn" aria-label="Назад" onClick=${() => go('home')}><${Icon} name="back" /></button><h1>Новая тема</h1></div>
       <div class="card stack">
         <label class="field"><span>Предмет</span>
-          <${SubjectSelect} data=${data} value=${setup.subjectId}
-            onChange=${(subjectId) => change({ subjectId, ...(subjectId === 'ing' ? { examLang: 'EN' } : setup.subjectId === 'ing' ? { examLang: 'ES' } : {}) })} />
+          <${SubjectSelect} data=${data} value=${setup.subjectId} onChange=${(subjectId) => change({ subjectId })} />
         </label>
         <${PhotoDrop} photos=${photos} setPhotos=${setPhotos} label=${photos.length ? `Добавить ещё (сейчас ${photos.length})` : 'Фото тетради или учебника'} hint="Можно сколько угодно" />
         <label class="field"><span>Тема или пожелание</span>
           <textarea class="input" rows="2" value=${text} placeholder="Например: неправильные глаголы; начни с нуля" onInput=${(e) => setText(e.target.value)}></textarea></label>
-        <div class="grid two">
-          <div class="field"><span>Объяснять на</span>
-            <${LangPicker} label="Язык объяснения" codes=${['RU', 'ES']} value=${setup.explainLang} onChange=${(explainLang) => change({ explainLang })} /></div>
-          <div class="field"><span>Контрольная на</span>
-            <${LangPicker} label="Язык контрольной" codes=${['RU', 'ES', 'EN']} value=${setup.examLang} onChange=${(examLang) => change({ examLang })} /></div>
-        </div>
+        <div class="field"><span>Объяснять на</span>
+          <${LangPicker} label="Язык объяснения" codes=${['RU', 'ES']} value=${setup.explainLang} onChange=${(explainLang) => change({ explainLang })} /></div>
+        <div class="muted small">Задания и экзамен будут на языке контрольной: ${LANGS[examLang].label}.</div>
         <button class="btn primary big" onClick=${start}>Построить путь</button>
       </div>
     </div></div>`;

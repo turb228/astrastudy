@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { repairJson, parseModelJson } from '../js/core/json.js';
 import { markdownToHtml, inlineToHtml, escapeHtml, isPlainWord } from '../js/core/markdown.js';
 import { callGemini, splitBySize, AUTO_MODELS } from '../js/core/gemini.js';
-import { migrateLegacy, normalizeData, emptyData, hashId, DATA_VERSION } from '../js/core/model.js';
+import { migrateLegacy, normalizeData, emptyData, hashId, DATA_VERSION, examLangFor, ensureUsedSubjects, subjectById, visibleSubjects } from '../js/core/model.js';
 import { createStore, KEYS } from '../js/core/store.js';
 
 /* ---------- JSON от модели ---------- */
@@ -161,6 +161,40 @@ test('нормализация отбрасывает чужое и битое',
   assert.equal(data.settings.grade, '3º ESO');
   assert.equal(data.notes.length, 1);
   assert.equal(data.sessions[0].feed.length, 1);
+});
+
+/* ---------- предметы и язык контрольной ---------- */
+
+test('готовых предметов нет, у нового профиля список пуст', () => {
+  assert.deepEqual(visibleSubjects(emptyData()), []);
+});
+
+test('язык контрольной: английский предмет — английский, остальные — испанский', () => {
+  for (const name of ['Inglés', 'inglés 3º', 'English', 'Английский язык']) assert.equal(examLangFor(name), 'EN', name);
+  for (const name of ['Matemáticas', 'Biología', 'Математика', 'Lengua', '']) assert.equal(examLangFor(name), 'ES', name);
+});
+
+test('предметы из старых данных становятся обычными предметами ученика и не дублируются', () => {
+  const data = emptyData();
+  data.notes = [{ id: 'n', subjectId: 'mat', updatedAt: 1 }];
+  data.sessions = [{ id: 't', subjectId: 'bio', feed: [], updatedAt: 1 }];
+  ensureUsedSubjects(data);
+  ensureUsedSubjects(data);
+  assert.deepEqual(data.subjects.map((s) => s.id).sort(), ['bio', 'mat']);
+  assert.equal(subjectById(data, 'mat').name, 'Matemáticas');
+  assert.equal(subjectById(data, 'нет-такого').name, 'Предмет');
+  // удалённый предмет не возвращается
+  const other = emptyData();
+  other.notes = [{ id: 'n', subjectId: 'mat', updatedAt: 1 }];
+  other.deleted.mat = 5;
+  ensureUsedSubjects(other);
+  assert.deepEqual(other.subjects, []);
+});
+
+test('после загрузки старой копии предметы с данными видны в списке', () => {
+  const data = normalizeData({ version: DATA_VERSION, notes: [{ id: 'n', subjectId: 'fyq' }] });
+  assert.equal(data.subjects[0].name, 'Física y Química');
+  assert.equal(migrateLegacy(structuredClone(LEGACY)).subjects.some((s) => s.id === 'fyq'), true);
 });
 
 /* ---------- хранилище ---------- */

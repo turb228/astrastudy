@@ -2,9 +2,9 @@
 import { html } from '../lib.js';
 import { store, useDraft, toast, isBusy, busyText, confirmDialog } from '../app.js';
 import { saveNote, startTopic } from '../services.js';
-import { visibleSubjects, subjectById, removeById } from '../core/model.js';
+import { visibleSubjects, subjectById, removeById, examLangFor } from '../core/model.js';
 import { activeNotes, archiveNotes, notesAsMaterial } from '../core/actions.js';
-import { Icon, Md, Busy, Empty, Thumbs, PhotoDrop, validSubject, Segmented } from '../ui/common.js';
+import { Icon, Md, Busy, Empty, Thumbs, PhotoDrop, validSubject, Segmented, NeedSubject, openNewSubject } from '../ui/common.js';
 
 const date = (t) => new Date(t).toLocaleDateString('ru-RU');
 
@@ -19,11 +19,11 @@ async function removeNote(note) {
 function launch(subjectId) {
   const notes = activeNotes(store.data, subjectId);
   if (!notes.length) return;
-  const { explainLang, examLang } = store.local.setup;
+  const { explainLang } = store.local.setup;
   startTopic({
     subjectId,
     explainLang,
-    examLang: subjectId === 'ing' ? 'EN' : examLang === 'EN' ? 'ES' : examLang,
+    examLang: examLangFor(subjectById(store.data, subjectId).name),
     material: notesAsMaterial(notes),
     text: `Подготовка по накопленным конспектам (${notes.length}): ${notes.map((n) => n.title).join('; ')}`,
   });
@@ -46,6 +46,7 @@ export function CollectorView() {
   const archives = data.archives.filter((a) => a.subjectId === subjectId);
   const archived = local.collectorTab === 'archive';
   const busy = isBusy('note');
+  if (!subjectId) return html`<${NeedSubject} />`;
 
   const save = async () => {
     if (!photos.length && !text.trim()) {
@@ -74,7 +75,7 @@ export function CollectorView() {
         const count = activeNotes(data, s.id).length;
         return html`<button key=${s.id} class=${`chip ${s.id === subjectId ? 'on' : ''}`} onClick=${() => store.setLocal({ collectorSubject: s.id })}>
           ${s.icon} ${s.name}${count > 0 && html`<span class="pill">${count}</span>`}</button>`;
-      })}</div>
+      })}<button class="chip" onClick=${() => openNewSubject((id) => store.setLocal({ collectorSubject: id }))}>➕ Предмет</button></div>
 
       <div class="card stack">
         <strong>Что прошли сегодня · ${subjectById(data, subjectId).name}</strong>

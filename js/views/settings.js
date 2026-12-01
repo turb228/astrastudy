@@ -1,7 +1,7 @@
 // Раздел «Настройки и профиль».
 import { html } from '../lib.js';
 import { store, runtime, sync, useDraft, toast, confirmDialog, openModal } from '../app.js';
-import { GRADES, allSubjects, normalizeData, isLegacy, removeById, uid, DATA_VERSION } from '../core/model.js';
+import { GRADES, normalizeData, isLegacy, removeById, uid, DATA_VERSION } from '../core/model.js';
 import { addMemory } from '../core/actions.js';
 import { mergeData } from '../core/merge.js';
 import { MODEL_OPTIONS, callGemini } from '../core/gemini.js';
@@ -19,14 +19,6 @@ const changeSettings = (mutate) => store.update((data) => {
 function Subjects() {
   const { data } = store;
   const [name, setName] = useDraft('newSubject', '');
-  const hidden = new Set(data.settings.hiddenSubjects);
-  const toggle = (id) => {
-    if (!hidden.has(id) && allSubjects(data).filter((s) => !hidden.has(s.id)).length <= 1) {
-      toast('Должен остаться хотя бы один предмет', 'warn');
-      return;
-    }
-    changeSettings((s) => { s.hiddenSubjects = hidden.has(id) ? s.hiddenSubjects.filter((x) => x !== id) : [...s.hiddenSubjects, id]; });
-  };
   const add = (e) => {
     e.preventDefault();
     const value = name.trim();
@@ -38,18 +30,19 @@ function Subjects() {
     setName('');
   };
   const remove = async (subject) => {
-    if (await confirmDialog({ title: 'Удалить предмет?', text: `«${subject.name}» исчезнет из списка. Темы и конспекты по нему останутся, но без названия.`, yes: 'Удалить', danger: true })) {
+    if (await confirmDialog({ title: 'Удалить предмет?', text: `«${subject.name}» исчезнет из списка. Темы, конспекты и карточки по нему останутся, но станут называться «Предмет».`, yes: 'Удалить', danger: true })) {
       store.update((d) => removeById(d, 'subjects', subject.id));
     }
   };
   return html`
     <section class="card stack">
       <h2>Предметы</h2>
-      <div class="muted small">Нажми на предмет, чтобы скрыть или вернуть.</div>
-      <div class="chips">${allSubjects(data).map((s) => html`
+      <div class="muted small">Добавляй только те предметы, которые нужны тебе. Крестик удаляет предмет.</div>
+      ${!data.subjects.length && html`<div class="muted">Пока ни одного предмета.</div>`}
+      <div class="chips">${data.subjects.map((s) => html`
         <span class="chip-group" key=${s.id}>
-          <button class=${`chip ${hidden.has(s.id) ? 'off' : 'on'}`} aria-pressed=${!hidden.has(s.id)} onClick=${() => toggle(s.id)}>${s.icon} ${s.name}</button>
-          ${data.subjects.includes(s) && html`<button class="chip remove" aria-label=${`Удалить ${s.name}`} onClick=${() => remove(s)}>×</button>`}
+          <span class="chip on">${s.icon} ${s.name}</span>
+          <button class="chip remove" aria-label=${`Удалить ${s.name}`} onClick=${() => remove(s)}>×</button>
         </span>`)}</div>
       <form class="row" onSubmit=${add}>
         <input class="input grow" value=${name} placeholder="Свой предмет (Música, Dibujo…)" aria-label="Название предмета" onInput=${(e) => setName(e.target.value)} />
@@ -236,16 +229,17 @@ export function SettingsView() {
     <div class="page"><div class="column stack">
       <h1>Настройки и профиль</h1>
       <section class="card stack">
-        <h2>🇪🇸 Класс</h2>
+        <h2>🎓 Класс</h2>
         <div class="grid three">${GRADES.map((g) => html`
           <button key=${g} class=${`btn ${data.settings.grade === g ? 'primary' : ''}`} aria-pressed=${data.settings.grade === g} onClick=${() => changeSettings((s) => { s.grade = g; })}>${g}</button>`)}</div>
       </section>
       <${Subjects} />
-      <section class="card stack">
-        <h2>🧠 Память репетитора</h2>
-        <${SubjectSelect} data=${data} value=${subjectId} onChange=${setMemorySubject} />
-        <${MemoryEditor} key=${subjectId} subjectId=${subjectId} onAdd=${(text) => store.update((d) => addMemory(d, subjectId, text))} />
-      </section>
+      ${data.subjects.length > 0 && html`
+        <section class="card stack">
+          <h2>🧠 Память репетитора</h2>
+          <${SubjectSelect} data=${data} value=${subjectId} onChange=${setMemorySubject} />
+          <${MemoryEditor} key=${subjectId} subjectId=${subjectId} onAdd=${(text) => store.update((d) => addMemory(d, subjectId, text))} />
+        </section>`}
       <${Gemini} />
       <${Cloud} />
       <${PhoneLink} />

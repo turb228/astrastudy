@@ -3,7 +3,7 @@ import { html, useEffect, useRef } from '../lib.js';
 import { store, useDraft, toast, isBusy, busyText, confirmDialog } from '../app.js';
 import { askHomework, replyHomework, checkHomework } from '../services.js';
 import { removeById, subjectById } from '../core/model.js';
-import { Md, Tex, Busy, Empty, Thumbs, PhotoDrop, SubjectSelect, validSubject, Segmented, Dock } from '../ui/common.js';
+import { Md, Tex, Busy, Empty, Thumbs, PhotoDrop, SubjectSelect, validSubject, Segmented, Dock, NeedSubject } from '../ui/common.js';
 
 const MODES = {
   guide: {
@@ -109,6 +109,7 @@ function Check({ subjectId }) {
 export function HomeworkView() {
   const { data, local } = store;
   const subjectId = validSubject(data, local.homeworkSubject);
+  if (!subjectId) return html`<${NeedSubject} />`;
   const mode = ['guide', 'solve', 'check'].includes(local.homeworkMode) ? local.homeworkMode : 'guide';
   return html`
     <div class="workspace">

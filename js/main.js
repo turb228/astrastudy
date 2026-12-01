@@ -62,7 +62,7 @@ function App() {
     <div class=${`shell ${fullscreen ? 'immersive' : ''}`}>
       <aside class="sidebar">
         <div class="brand"><span class="logo">✦</span><div><strong>AstraStudy</strong><span class="muted small">твой репетитор</span></div></div>
-        <button class="grade-pill" onClick=${() => go('settings')}>🇪🇸 ${data.settings.grade}</button>
+        <button class="grade-pill" onClick=${() => go('settings')}>🎓 ${data.settings.grade}</button>
         <${CloudButton} />
         <nav><${Nav} current=${current} /></nav>
         <button class=${`nav-item ${sectionId === 'help' ? 'on' : ''}`} onClick=${() => go('help')}><span class="help-mark">?</span><span>Как пользоваться</span></button>
@@ -77,7 +77,7 @@ function App() {
       <div class="main">
         <header class="mobile-head">
           <span class="logo">✦</span><strong>AstraStudy</strong>
-          <button class="grade-pill" onClick=${() => go('settings')}>🇪🇸 ${data.settings.grade}</button>
+          <button class="grade-pill" onClick=${() => go('settings')}>🎓 ${data.settings.grade}</button>
           <span class="grow"></span>
           <button class="icon-btn help-btn" aria-label="Как пользоваться" onClick=${() => go('help')}>?</button>
           <${CloudButton} />

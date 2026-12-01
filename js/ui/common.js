@@ -1,11 +1,11 @@
 // Переиспользуемые элементы интерфейса.
 import { html, useEffect, useRef } from '../lib.js';
-import { store, runtime, refresh, toast, closeModal, useDraft, isBusy } from '../app.js';
+import { store, runtime, refresh, toast, openModal, closeModal, useDraft, isBusy } from '../app.js';
 import { askTutor } from '../services.js';
 import { findTopic } from '../core/path.js';
 import { markdownToHtml, inlineToHtml } from '../core/markdown.js';
 import { preparePhoto } from '../core/images.js';
-import { safeImage, visibleSubjects, LANGS } from '../core/model.js';
+import { safeImage, visibleSubjects, LANGS, uid } from '../core/model.js';
 
 const ICONS = {
   home: 'M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10',
@@ -110,17 +110,65 @@ export const PhotoDrop = ({ photos, setPhotos, label, hint }) => html`
     <${Thumbs} photos=${photos} onRemove=${(id) => setPhotos((all) => all.filter((p) => p.id !== id))} />
   </div>`;
 
+export function addSubject(name) {
+  const value = name.trim();
+  if (!value) return null;
+  const subject = { id: uid('sub'), name: value, icon: '📚', createdAt: Date.now(), updatedAt: Date.now() };
+  store.update((d) => { d.subjects.push(subject); });
+  return subject;
+}
+
+function NewSubjectForm({ onDone }) {
+  const [name, setName] = useDraft('newSubjectName', '');
+  const submit = (e) => {
+    e.preventDefault();
+    const subject = addSubject(name);
+    if (!subject) return toast('Напиши название предмета', 'warn');
+    setName('');
+    closeModal();
+    return onDone?.(subject.id);
+  };
+  return html`
+    <form class="stack" onSubmit=${submit}>
+      <input class="input" value=${name} placeholder="Например: Matemáticas, Inglés, Biología" aria-label="Название предмета" autofocus onInput=${(e) => setName(e.target.value)} />
+      <button class="btn primary">Добавить предмет</button>
+    </form>`;
+}
+
+export const openNewSubject = (onDone) => openModal('Новый предмет', () => html`<${NewSubjectForm} onDone=${onDone} />`);
+
+// В конце списка всегда есть «Новый предмет», чтобы не искать его в настройках.
 export const SubjectSelect = ({ data, value, onChange, all }) => html`
-  <select class="input" value=${value} onChange=${(e) => onChange(e.target.value)}>
+  <select class="input" value=${value} onChange=${(e) => (e.target.value === '__new' ? openNewSubject(onChange) : onChange(e.target.value))}>
     ${all && html`<option value="all">Все предметы</option>`}
+    ${!all && !visibleSubjects(data).length && html`<option value="">Выбери предмет</option>`}
     ${visibleSubjects(data).map((s) => html`<option key=${s.id} value=${s.id}>${s.icon} ${s.name}</option>`)}
+    <option value="__new">➕ Новый предмет…</option>
   </select>`;
 
-// Выбранный предмет мог быть скрыт — тогда берём первый видимый.
 export const validSubject = (data, id) => {
   const list = visibleSubjects(data);
-  return list.some((s) => s.id === id) ? id : list[0].id;
+  return list.some((s) => s.id === id) ? id : (list[0]?.id || '');
 };
+
+// Показывается вместо экрана, пока у ученика нет ни одного предмета.
+export function NeedSubject({ title = 'Сначала добавь предмет' }) {
+  const [name, setName] = useDraft('firstSubject', '');
+  const submit = (e) => {
+    e.preventDefault();
+    if (addSubject(name)) setName('');
+    else toast('Напиши название предмета', 'warn');
+  };
+  return html`
+    <div class="page"><div class="column stack">
+      <form class="card stack center" onSubmit=${submit}>
+        <div class="empty-icon">📚</div><h2>${title}</h2>
+        <div class="muted small">Напиши предмет так, как он называется в школе: например, Matemáticas или Inglés. Потом добавишь остальные.</div>
+        <input class="input" value=${name} placeholder="Название предмета" aria-label="Название предмета" onInput=${(e) => setName(e.target.value)} />
+        <button class="btn primary big">Добавить</button>
+      </form>
+    </div></div>`;
+}
 
 export const Segmented = ({ options, value, onChange, label }) => html`
   <div class="segmented" role="group" aria-label=${label}>
@@ -130,7 +178,7 @@ export const Segmented = ({ options, value, onChange, label }) => html`
 
 export const LangPicker = ({ codes, value, onChange, label }) => html`
   <${Segmented} label=${label} value=${value} onChange=${onChange}
-    options=${codes.map((c) => [c, `${LANGS[c].flag} ${LANGS[c].label}`])} />`;
+    options=${codes.map((c) => [c, LANGS[c].label])} />`;
 
 export function Dock({ text, setText, photos, setPhotos, onSend, disabled, placeholder, chips }) {
   const ref = useRef(null);

@@ -2,10 +2,10 @@
 import { html, useEffect, useState, useRef } from '../lib.js';
 import { store, runtime, useDraft, toast, go, isBusy, busyText, openModal, closeModal, confirmDialog } from '../app.js';
 import { generateCards, startExam, submitExam, EXAM_MINUTES } from '../services.js';
-import { subjectById, removeById, uid } from '../core/model.js';
+import { subjectById, removeById, uid, examLangFor } from '../core/model.js';
 import { addCards, activeNotes, notesAsMaterial } from '../core/actions.js';
 import { findTopic as findSession } from '../core/path.js';
-import { Tex, Md, Busy, Empty, PhotoDrop, SubjectSelect, validSubject, Segmented, LangPicker } from '../ui/common.js';
+import { Tex, Md, Busy, Empty, PhotoDrop, SubjectSelect, validSubject, Segmented, NeedSubject } from '../ui/common.js';
 
 /* ---------- 3D-карточки ---------- */
 
@@ -145,17 +145,16 @@ function ExamSetup() {
   const [subject, setSubject] = useDraft('examSubject', store.local.setup.subjectId);
   const [sessionId, setSessionId] = useDraft('examSession', store.local.activeTopicId);
   const [count, setCount] = useDraft('examCount', 5);
-  const [lang, setLang] = useDraft('examLang', store.local.setup.examLang);
   const [topic, setTopic] = useDraft('examTopic', '');
   const [photos, setPhotos] = useDraft('examPhotos', []);
   const subjectId = validSubject(data, subject);
   const session = findSession(data, sessionId) || data.sessions[0];
 
   const start = () => {
-    const options = { subjectId, count, lang };
+    const options = { subjectId, count };
     if (source === 'session') {
-      if (!session) return toast('Сначала создай тему в «Живом обучении»', 'warn');
-      Object.assign(options, { subjectId: session.subjectId, material: `Тема: ${session.title}\n${session.material}` });
+      if (!session) return toast('Сначала создай тему на главной', 'warn');
+      Object.assign(options, { subjectId: session.subjectId, lang: session.examLang, material: `Тема: ${session.title}\n${session.material}` });
     } else if (source === 'collector') {
       const notes = activeNotes(data, subjectId);
       if (!notes.length) return toast('В накопителе по этому предмету пусто', 'warn');
@@ -164,6 +163,8 @@ function ExamSetup() {
       if (!topic.trim() && !photos.length) return toast('Добавь фото или напиши тему', 'warn');
       Object.assign(options, { material: topic.trim(), photos });
     }
+    // Язык не выбирается: английский предмет — на английском, остальные — на испанском.
+    options.lang ||= examLangFor(subjectById(data, options.subjectId).name);
     return startExam(options);
   };
 
@@ -185,7 +186,6 @@ function ExamSetup() {
       <div class="field"><span>Объём</span>
         <${Segmented} label="Число вопросов" value=${count} onChange=${setCount}
           options=${Object.entries(EXAM_MINUTES).map(([n, m]) => [Number(n), `${n} вопр. · ${m} мин`])} /></div>
-      <div class="field"><span>Язык</span><${LangPicker} label="Язык контрольной" codes=${['ES', 'EN', 'RU']} value=${lang} onChange=${setLang} /></div>
       ${isBusy('exam') ? html`<${Busy} text=${busyText('exam')} />` : html`<button class="btn primary big" onClick=${start}>▶ Составить и запустить таймер</button>`}
     </div>`;
 }
@@ -274,6 +274,7 @@ function Exam() {
 }
 
 export function ToolsView() {
+  if (!store.data.subjects.length) return html`<${NeedSubject} />`;
   const exam = store.local.toolsTab === 'exam';
   return html`
     <div class="page"><div class="column wide stack">
